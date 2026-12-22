@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.webp binary
+*.woff2 binary
+*.jpg binary
+*.png binary
+app.js linguist-generated=true
+lib/** linguist-vendored=true
+data/** linguist-generated=true

@@ -1,0 +1,18 @@
+/* ---------- reflections indoors ----------
+   Small cube pictures of the halls and passages, taken once from their middle. Polished floors and shop windows look into them;
+   the ray is bent to the walls of the room, so that a reflection stands where it should. Two rooms can be active at a time. */
+const PROBE = { list: [ // centre u, v, y; room u0,u1,v0,v1,height
+    [-30, 0, 2.2, -52.3, -10, -7.5, 7.5, 16.5], [0, 0, 2.4, -10, 18.6, -10, 10, 24], [0, 20, 2.2, -8.7, 8.7, 10, 30, 18], [0, -20, 2.2, -8.7, 8.7, -30, -10, 18], [0, 46, 1.7, -6.5, 6.5, 30, 62, 3.9], [0, -50, 1.7, -6.5, 6.5, -71, -30, 3.9], [-65.7, 46, 1.7, -72.5, -59, 30, 62, 3.9], [-65.7, -50, 1.7, -72.5, -59, -71, -30, 3.9], [-65, 0, 2.6, -77.5, -52.6, -30, 30, 19]].map(a => ({ c: new THREE.Vector3(a[0], a[2], -a[1]), lo: new THREE.Vector3(a[3], 0, -a[6]), hi: new THREE.Vector3(a[4], a[7], -a[5]), rt: null })), cc: null, night: null };
+for (const i of [0, 1]) { U['tP' + i] = { value: null }; U['uPc' + i] = { value: new THREE.Vector4(0, 0, 0, 0) }; U['uPl' + i] = { value: new THREE.Vector3() }; U['uPh' + i + '_'] = { value: new THREE.Vector3() }; }
+const PRB_U = ['tP0', 'tP1', 'uPc0', 'uPc1', 'uPl0', 'uPl1', 'uPh0_', 'uPh1_'], PRB_FN = `uniform samplerCube tP0,tP1; uniform vec4 uPc0,uPc1; uniform vec3 uPl0,uPl1,uPh0_,uPh1_;
+vec4 prb1(samplerCube t,vec4 c,vec3 lo,vec3 hi,vec3 w,vec3 R,float b){ if(c.w<.01||any(lessThan(w.xz,lo.xz-.15))||any(greaterThan(w.xz,hi.xz+.15))) return vec4(0.); vec3 i=1./(R+vec3(1e-4)), m=max((hi-w)*i,(lo-w)*i); float d=max(.05,min(m.x,min(m.y,m.z))); return vec4(textureLod(t,w+R*d-c.xyz,clamp(b+log2(1.+d*.22),0.,5.)).rgb,c.w); }
+vec4 prb(vec3 w,vec3 R,float b){ vec4 r=prb1(tP0,uPc0,uPl0,uPh0_,w,R,b); return r.a>0.?r:prb1(tP1,uPc1,uPl1,uPh1_,w,R,b); }
+`;
+function takeProbe(q) {
+  if (!PROBE.cc) PROBE.cc = new THREE.CubeCamera(.3, 140, new THREE.WebGLCubeRenderTarget(16)); const rt = q.rt ??= new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), cc = PROBE.cc, w = [U.uPc0.value.w, U.uPc1.value.w], p = LAYERS.people?.group.visible, s = LAYERS.shade?.group.visible, vis = {}, e = [M.glow, M.sign, M.f_sign, M.w_lamp, M.pic].map(m => m.color.r); cc.renderTarget = rt; cc.position.copy(q.c); U.uPc0.value.w = U.uPc1.value.w = 0; U.tP0.value = U.tP1.value = null; if (LAYERS.people) LAYERS.people.group.visible = false; if (LAYERS.shade) LAYERS.shade.group.visible = false; for (const n of ['orn', 'low', 'roof', 'upper', 'inner']) { vis[n] = LAYERS[n].group.visible; LAYERS[n].group.visible = true; }
+  const n = S.night; M.glow.color.setScalar(n ? 1.6 : 1); M.sign.color.setScalar(1); M.pic.color.setScalar(1); cc.updateMatrixWorld(true); cc.update(ren, scene); [M.glow, M.sign, M.f_sign, M.w_lamp, M.pic].forEach((m, i) => m.color.setScalar(e[i])); for (const k in vis) LAYERS[k].group.visible = vis[k]; if (LAYERS.people) LAYERS.people.group.visible = p; if (LAYERS.shade) LAYERS.shade.group.visible = s; U.uPc0.value.w = w[0]; U.uPc1.value.w = w[1]; q.night = n;
+}
+/* the two rooms next to the viewer */
+function setProbes() {
+  const c = cam.position, d = PROBE.list.map((q, i) => [Math.hypot(Math.max(q.lo.x - c.x, 0, c.x - q.hi.x), Math.max(q.lo.z - c.z, 0, c.z - q.hi.z)), i]).sort((a, b) => a[0] - b[0]).slice(0, 2), on = c.y < 24 && d[0][0] < 60 && S.mode !== 'cut' && S.mode !== 'shop'; for (const i of [0, 1]) { const q = PROBE.list[d[i][1]]; if (on && (!q.rt || q.night !== S.night)) takeProbe(q); U['uPc' + i].value.set(q.c.x, q.c.y, q.c.z, on && q.rt ? 1 : 0); U['uPl' + i].value.copy(q.lo); U['uPh' + i + '_'].value.copy(q.hi); U['tP' + i].value = q.rt ? q.rt.texture : null; }
+}
