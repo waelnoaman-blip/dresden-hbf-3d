@@ -1722,14 +1722,15 @@ function adapt() {
   ren.toneMappingExposure = EXPO.base * EXPO.v; const k = Math.pow(EXPO.v, -.72), n = S.night; M.glow.color.setScalar((n ? 1.6 : 1) * k); M.w_lamp.color.setScalar((n ? 2.2 : .9) * k); M.f_sign.color.setScalar((n ? .8 : .92) * k); M.sign.color.setScalar(k); M.pic.color.setScalar((n ? 1.1 : 1) * k); for (const z of SHOPG) z.m.visible = S.mode === 'shop' || ((inside || S.mode === 'cut') && Math.hypot(z.u - cam.position.x, z.v + cam.position.z, cam.position.y - 1.6) < (S.mode === 'cut' ? 160 : 34 * DET.k) + z.r);
 }
 function init() {
-  const ctx = canvas.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: true, powerPreference: 'high-performance' }); if (!ctx) throw 'no WebGL2'; ren = new THREE.WebGLRenderer({ canvas, context: ctx, antialias: true }); ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.02; ren.localClippingEnabled = true; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
+  const ctx = canvas.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: true, powerPreference: 'high-performance' }); if (!ctx) throw 'no WebGL2'; ren = new THREE.WebGLRenderer({ canvas, context: ctx, antialias: true }); ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.02; ren.localClippingEnabled = true; ren.debug.checkShaderErrors = false; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 300, 1000); cam = new THREE.PerspectiveCamera(38, 1, 1.5, 2600);
   sky = new THREE.Mesh(new THREE.SphereGeometry(1300, 48, 32), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky); { const c = document.createElement('canvas'); c.width = c.height = 1; const t = new THREE.Texture(c); t.needsUpdate = true; U.tLamp.value = t; }
   hemi = new THREE.HemisphereLight(0xffffff, 0x999999, 1.7); scene.add(hemi); sun = new THREE.DirectionalLight(0xffffff, 3); sun.target.position.set(-45, 0, -25); sun.position.set(-45 + SUNV[0] * 330, SUNV[2] * 330, -25 - SUNV[1] * 330); scene.add(sun, sun.target);
   sun.castShadow = true; const q = sun.shadow, z = ren.capabilities.maxTextureSize >= 4096 ? innerWidth > 700 ? 4096 : 3072 : 2048; q.mapSize.set(z, z * .75); Object.assign(q.camera, { left: -285, right: 285, top: 215, bottom: -205, near: 60, far: 1000 }); q.camera.updateProjectionMatrix(); q.bias = -.0004; q.normalBias = .3;
   scene.add(ROOT);
 }
-function build() { materials(); buildGround(); buildCity(); buildFountain(); buildDecks(); buildTracks(); buildPlatforms(); buildStairs(); buildHalls(); buildFacades(); buildEntrance(); buildPassages(); buildPavilion(); buildDetails(); flush(); buildNature(); buildTramLine(); buildTrains(); buildLife(); buildSurvey(); for (const [k, m] of Object.entries(M)) if (m.isMeshLambertMaterial) patch(m, k); if (LIT.tex) { U.tLM.value = LIT.tex; U.uMs.value.set(LIT.j.W, LIT.j.H, 0, 0); LIT.j.maps.forEach((z, i) => U[i ? 'uMB' : 'uMA'].value.set(z.u0, z.v0, z.s, z.y)); } if (LIT.bad.length) console.warn('light', LIT.bad.join(', ')); }
+/* after each part the page may breathe, so that the progress bar moves */
+async function build(done) { const L = [materials, buildGround, buildCity, buildFountain, buildDecks, buildTracks, buildPlatforms, buildStairs, buildHalls, buildFacades, buildEntrance, buildPassages, buildPavilion, buildDetails, flush, buildNature, buildTramLine, buildTrains, buildLife, buildSurvey]; for (let i = 0; i < L.length; i++) { L[i](); await done((i + 1) / L.length); } for (const [k, m] of Object.entries(M)) if (m.isMeshLambertMaterial) patch(m, k); if (LIT.tex) { U.tLM.value = LIT.tex; U.uMs.value.set(LIT.j.W, LIT.j.H, 0, 0); LIT.j.maps.forEach((z, i) => U[i ? 'uMB' : 'uMA'].value.set(z.u0, z.v0, z.s, z.y)); } if (LIT.bad.length) console.warn('light', LIT.bad.join(', ')); }
 
 /* ---------- camera ---------- */
 const VIEWS = { classic: [[138, 122, 69], [-46, 7, 5]], east: [[104, 22, 19], [6, -1, 12]], dome: [[58, 50, 47], [-4, 0, 15]], north: [[26, 112, 17], [-52, 60, 8]], pav: [[-222, 132, 24], [-178, 58, 7]], west: [[-372, 58, 44], [-214, 4, 8]], south: [[-226, -168, 50], [-104, -44, 8]], hall: [[-206, -9.5, 7], [-90, 0, 11.5]], top: [[-96, -4, 395], [-96, 0, 0]] };
@@ -2006,11 +2007,27 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function render() { roofForMode(); haze(); if (S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free' || S.view === 'hall') setProbes(); adapt(); if (S.layers.people) sortPeople(S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free'); const near = S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free'; if (ren.shadowMap.needsUpdate) { sortTrees(near, 1); sortCars(near, 1); ren.render(scene, cam); TREES.last = CARS.last = null; } sortTrees(near); sortCars(near); ren.render(scene, cam); drawMarks(); }
+/* ---------- start ---------- */
+const bar = k => { $('#lb i').style.transform = `scaleX(${k})`; }, breathe = (ms = 0) => new Promise(r => setTimeout(r, ms));
+/* The graphics card translates its programs before it can draw. Started together they are translated side by side while the page stays alive; one by one, as the first picture asks for them, they would block it for seconds. */
+async function prepare(done) {
+  const draw = ren.renderBufferDirect, seen = new Set(), shade = new THREE.Group(), fog = scene.fog; ren.compile(scene, cam);
+  /* the shadow picture has simpler programs of its own: go through it once without drawing and note which ones it needs */
+  ren.renderBufferDirect = (c, s, g, m, o) => { if (!m.isMeshDepthMaterial) return; const k = [m.side, m.map ? 1 : 0, m.alphaTest, o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, Object.keys(g.attributes)].join(); if (!seen.has(k)) { seen.add(k); shade.children.push(Object.create(o, { material: { value: m.clone() }, children: { value: [] } })); } };
+  try { ren.shadowMap.needsUpdate = true; ren.render(scene, cam); } finally { ren.renderBufferDirect = draw; ren.shadowMap.needsUpdate = true; }
+  if (sun.shadow.map) { scene.fog = null; ren.setRenderTarget(sun.shadow.map); ren.compile(shade, cam, scene); ren.setRenderTarget(null); scene.fog = fog; }
+  for (const end = performance.now() + 2e4; performance.now() < end; await breathe(30)) { const L = ren.info.programs, n = L.filter(p => p.isReady()).length; done(n / L.length); if (n === L.length) return; }
+}
+/* Indoors the reflections need the same programs once more, in a version for their small pictures. They follow in the background, so that "Walk" starts without a wait. */
+async function prepareInside() {
+  if (PROBE.cc || !ren.extensions.has('KHR_parallel_shader_compile')) return; const to = (PROBE.cc = new THREE.CubeCamera(.3, 140, new THREE.WebGLCubeRenderTarget(16))).renderTarget, L = new Map(); scene.traverse(o => { if (o.material) L.set(o.material.uuid + (o.isInstancedMesh ? 1 : 0), o); });
+  for (const o of L.values()) { ren.setRenderTarget(to); ren.compile(o, cam, scene); ren.setRenderTarget(null); await breathe(20); }
+}
 async function boot() {
-  $('#lt').textContent = t.load; $('#sub').textContent = t.sub; await new Promise(r => setTimeout(r, 60)); try { await Promise.race([document.fonts.load('600 60px "Fira Sans"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
-  try { init(); } catch (e) { $('#lt').textContent = t.fail; return; }
-  try { await loadPhotos(); } catch { } try { await loadLight(); } catch (e) { console.warn('light', e); } try { await loadPeople(); } catch (e) { console.warn('people', e); } await new Promise(r => setTimeout(r, 30)); build(); ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: !calm, dampingFactor: .09, maxPolarAngle: 1.535, minDistance: 9, maxDistance: 640, zoomSpeed: .9, rotateSpeed: .62, panSpeed: .9, screenSpacePanning: false });
-  S.night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; light(); events(); if (innerHeight < 720 || innerWidth < 900) $('#panel').classList.add('min'); setMode('ext', { boot: 1 }); setView('classic', 0); if (!hash() && !calm) { cam.position.multiplyScalar(1.28); cam.position.y *= 1.2; setView('classic', 2600); }
-  render(); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 700); requestAnimationFrame(frame);
+  $('#lt').textContent = t.load; $('#sub').textContent = t.sub; bar(.12); await breathe(60); try { await Promise.race([document.fonts.load('600 60px "Fira Sans"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
+  try { init(); } catch (e) { $('#lt').textContent = t.fail; $('#lb').remove(); return; }
+  await Promise.all([loadPhotos(), loadLight(), loadPeople()].map(p => p.catch(e => console.warn('not loaded', e)))); bar(.25); await breathe(30); await build(k => { bar(.25 + .3 * k); return breathe(); }); ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: !calm, dampingFactor: .09, maxPolarAngle: 1.535, minDistance: 9, maxDistance: 640, zoomSpeed: .9, rotateSpeed: .62, panSpeed: .9, screenSpacePanning: false });
+  S.night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; light(); events(); if (innerHeight < 720 || innerWidth < 900) $('#panel').classList.add('min'); setMode('ext', { boot: 1 }); setView('classic', 0); await prepare(k => bar(.55 + .45 * k)); if (!hash() && !calm) { cam.position.multiplyScalar(1.28); cam.position.y *= 1.2; setView('classic', 2600); }
+  render(); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 700); requestAnimationFrame(frame); setTimeout(prepareInside, 600);
 }
 boot();

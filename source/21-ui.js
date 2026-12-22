@@ -138,11 +138,27 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function render() { roofForMode(); haze(); if (S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free' || S.view === 'hall') setProbes(); adapt(); if (S.layers.people) sortPeople(S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free'); const near = S.mode === 'walk' || S.mode === 'tour' || S.mode === 'fly' || S.mode === 'free'; if (ren.shadowMap.needsUpdate) { sortTrees(near, 1); sortCars(near, 1); ren.render(scene, cam); TREES.last = CARS.last = null; } sortTrees(near); sortCars(near); ren.render(scene, cam); drawMarks(); }
+/* ---------- start ---------- */
+const bar = k => { $('#lb i').style.transform = `scaleX(${k})`; }, breathe = (ms = 0) => new Promise(r => setTimeout(r, ms));
+/* The graphics card translates its programs before it can draw. Started together they are translated side by side while the page stays alive; one by one, as the first picture asks for them, they would block it for seconds. */
+async function prepare(done) {
+  const draw = ren.renderBufferDirect, seen = new Set(), shade = new THREE.Group(), fog = scene.fog; ren.compile(scene, cam);
+  /* the shadow picture has simpler programs of its own: go through it once without drawing and note which ones it needs */
+  ren.renderBufferDirect = (c, s, g, m, o) => { if (!m.isMeshDepthMaterial) return; const k = [m.side, m.map ? 1 : 0, m.alphaTest, o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, Object.keys(g.attributes)].join(); if (!seen.has(k)) { seen.add(k); shade.children.push(Object.create(o, { material: { value: m.clone() }, children: { value: [] } })); } };
+  try { ren.shadowMap.needsUpdate = true; ren.render(scene, cam); } finally { ren.renderBufferDirect = draw; ren.shadowMap.needsUpdate = true; }
+  if (sun.shadow.map) { scene.fog = null; ren.setRenderTarget(sun.shadow.map); ren.compile(shade, cam, scene); ren.setRenderTarget(null); scene.fog = fog; }
+  for (const end = performance.now() + 2e4; performance.now() < end; await breathe(30)) { const L = ren.info.programs, n = L.filter(p => p.isReady()).length; done(n / L.length); if (n === L.length) return; }
+}
+/* Indoors the reflections need the same programs once more, in a version for their small pictures. They follow in the background, so that "Walk" starts without a wait. */
+async function prepareInside() {
+  if (PROBE.cc || !ren.extensions.has('KHR_parallel_shader_compile')) return; const to = (PROBE.cc = new THREE.CubeCamera(.3, 140, new THREE.WebGLCubeRenderTarget(16))).renderTarget, L = new Map(); scene.traverse(o => { if (o.material) L.set(o.material.uuid + (o.isInstancedMesh ? 1 : 0), o); });
+  for (const o of L.values()) { ren.setRenderTarget(to); ren.compile(o, cam, scene); ren.setRenderTarget(null); await breathe(20); }
+}
 async function boot() {
-  $('#lt').textContent = t.load; $('#sub').textContent = t.sub; await new Promise(r => setTimeout(r, 60)); try { await Promise.race([document.fonts.load('600 60px "Fira Sans"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
-  try { init(); } catch (e) { $('#lt').textContent = t.fail; return; }
-  try { await loadPhotos(); } catch { } try { await loadLight(); } catch (e) { console.warn('light', e); } try { await loadPeople(); } catch (e) { console.warn('people', e); } await new Promise(r => setTimeout(r, 30)); build(); ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: !calm, dampingFactor: .09, maxPolarAngle: 1.535, minDistance: 9, maxDistance: 640, zoomSpeed: .9, rotateSpeed: .62, panSpeed: .9, screenSpacePanning: false });
-  S.night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; light(); events(); if (innerHeight < 720 || innerWidth < 900) $('#panel').classList.add('min'); setMode('ext', { boot: 1 }); setView('classic', 0); if (!hash() && !calm) { cam.position.multiplyScalar(1.28); cam.position.y *= 1.2; setView('classic', 2600); }
-  render(); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 700); requestAnimationFrame(frame);
+  $('#lt').textContent = t.load; $('#sub').textContent = t.sub; bar(.12); await breathe(60); try { await Promise.race([document.fonts.load('600 60px "Fira Sans"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
+  try { init(); } catch (e) { $('#lt').textContent = t.fail; $('#lb').remove(); return; }
+  await Promise.all([loadPhotos(), loadLight(), loadPeople()].map(p => p.catch(e => console.warn('not loaded', e)))); bar(.25); await breathe(30); await build(k => { bar(.25 + .3 * k); return breathe(); }); ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: !calm, dampingFactor: .09, maxPolarAngle: 1.535, minDistance: 9, maxDistance: 640, zoomSpeed: .9, rotateSpeed: .62, panSpeed: .9, screenSpacePanning: false });
+  S.night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; light(); events(); if (innerHeight < 720 || innerWidth < 900) $('#panel').classList.add('min'); setMode('ext', { boot: 1 }); setView('classic', 0); await prepare(k => bar(.55 + .45 * k)); if (!hash() && !calm) { cam.position.multiplyScalar(1.28); cam.position.y *= 1.2; setView('classic', 2600); }
+  render(); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 700); requestAnimationFrame(frame); setTimeout(prepareInside, 600);
 }
 boot();

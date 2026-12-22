@@ -19,6 +19,13 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/"}}</script>
+<link rel="modulepreload" href="lib/three/three.module.min.js">
+<link rel="modulepreload" href="lib/three/three.core.min.js">
+<link rel="modulepreload" href="lib/three/controls/OrbitControls.js">
+<link rel="modulepreload" href="app.js">
+<link rel="preload" href="data/station.json" as="fetch" crossorigin>
+<link rel="preload" href="data/surroundings.json" as="fetch" crossorigin>
+<link rel="preload" href="data/names.json" as="fetch" crossorigin>
 </head>
 <body>
 <div id="app">
@@ -41,7 +48,7 @@
   <div id="tour" hidden><p id="tstep"></p><div><button id="tplay" type="button"></button><button id="tspeed" type="button"></button><button id="tstop" type="button"></button></div></div>
   <p id="attr"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> <a href="https://www.govdata.de/dl-de/by-2-0">© GeoSN</a></p>
   <dialog id="about"><div id="abody"></div><button id="aclose" type="button"></button></dialog>
-  <div id="load"><svg viewBox="0 0 320 120" width="280" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="d" d="M10 104V72q30-34 60 0v32M70 104V66q50-64 100 0"/><path class="d" d="M250 104V72q30-34 60 0v32"/><path class="d" d="M170 104V44h14v60M236 104V44h14v60M184 104V62h52v42M190 62q0-34 20-36 20 2 20 36M210 26V16M200 104V84q10-12 20 0v20"/><path d="M4 104h312"/></g></svg><p id="lt">Loading Dresden Hbf in 3D…</p></div>
+  <div id="load"><svg viewBox="0 0 320 120" width="280" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="d" d="M10 104V72q30-34 60 0v32M70 104V66q50-64 100 0"/><path class="d" d="M250 104V72q30-34 60 0v32"/><path class="d" d="M170 104V44h14v60M236 104V44h14v60M184 104V62h52v42M190 62q0-34 20-36 20 2 20 36M210 26V16M200 104V84q10-12 20 0v20"/><path d="M4 104h312"/></g></svg><p id="lt">Loading Dresden Hbf in 3D…</p><div id="lb"><i></i></div></div>
 </div>
 <script>setTimeout(()=>{if(!window.__b)document.getElementById("lt").textContent="The 3D library has not loaded. Check the connection and reload the page."},25000)</script>
 <script type="module" src="app.js"></script>
